@@ -1,6 +1,6 @@
 import { type Response,type Request, application } from "express"
 import axios, { Axios } from "axios";
-import type { db, userCredentials } from "../typesAndInterfaces/type.js";
+import type { CacheResponse, db, userCredentials } from "../typesAndInterfaces/type.js";
 import {prisma} from '../lib/prisma.js'
 import { ai } from "./ai.js";
 import {z}  from 'zod'
@@ -20,6 +20,7 @@ interface problemType{
       index:number
 }
 
+
 export const getUser = async (req:Request,res:Response)=>{
   const cfUsername:string = req.body.cfUsername;
   
@@ -35,14 +36,22 @@ export const getUser = async (req:Request,res:Response)=>{
      result = await axios.get(`https://codeforces.com/api/user.info?handles=${cfUsername}`)
     
   }catch(err){
-    console.log("error related to axios req-"+err);
+    console.log("Could not find user Information on Codeforces"+err);
+    res.status(400).send({
+      message:"Could not find the user information On codeforces",
+      Completion:false
+    })
   }
  
  let stat;
  try{
   stat = await axios.get(`https://codeforces.com/api/user.status?handle=${cfUsername}`)
  } catch(err){
-  console.log("status request error-"+ err);
+  console.log("Could not get User Information from codeforces"+ err);
+  res.status(400).send({
+      message:"Could not find the user stats On codeforces",
+      Completion:false
+    })
  }
  //stat.data.result[i].problem.tag[i]/rating
  //stat.data.result[i].verdict
@@ -59,15 +68,11 @@ export const getUser = async (req:Request,res:Response)=>{
  let i:number;
  let accSubmissions = 0;
  const mp = new Set<string>();
- console.log(stat?.data.result.length)
- console.log(stat?.data.result[0]);
+
  for(i=0;i<stat?.data.result.length;i++){
     if(stat?.data.result[i].verdict=='OK'){
          accSubmissions++;
-         console.log({
-          submissionContestId:stat?.data.result[i].problem.contestId,
-          name:stat?.data.result[i].problem.name
-         })
+        
          if(stat?.data.result[i].problem.contestId!=null && (!mp.has(`${stat?.data.result[i].problem.contestId}-${stat?.data.result[i].problem.index}`) && !mp.has(`${stat?.data.result[i].problem.name}`))){
             totalProblemSolved++;
             mp.add(`${stat?.data.result[i].problem.contestId}-${stat?.data.result[i].problem.index}`)
@@ -81,13 +86,12 @@ export const getUser = async (req:Request,res:Response)=>{
     if(stat?.data.result[i].verdict==='WRONG_ANSWER') wrongAnswers++;
  }
 
- console.log("accepted questions "+accSubmissions)
  let acceptanceRate = (accSubmissions/stat?.data.result.length)*100;
  
  userDetails.totalProblemSolved = totalProblemSolved;
  userDetails.wrongAnswers = wrongAnswers;
  userDetails.acceptanceRate = acceptanceRate;
- console.log(userDetails)
+
 const user = await prisma.users.findUnique({
   where : {
     cfUsername:userDetails.username,
@@ -128,7 +132,26 @@ mpRatingQuestions.forEach((value,key)=>{
 })
 userDetails.arrayRating = arrayRating;
 userDetails.arrayTagged = arrayTagged;
-const prompt = `${SYSTEM_PROMPT}.
+
+let responseCached:CacheResponse;
+let status = true;
+try{
+   responseCached = await queryCache(userDetails.username);
+   if(!responseCached){
+    throw new Error ("Cache failed");
+   }
+   if((responseCached.state===false) || !(Array.isArray(responseCached.data)) || (responseCached.data.length<=0)){
+    throw new Error("db query failure");
+   }
+   
+   const answer = {
+     analysisOfUser:responseCached.data[0]?.analysis?responseCached.data[0]?.analysis:[""],
+     mistakesUserMade:responseCached.data[0]?.mistakes?responseCached.data[0]?.mistakes:[""],
+     adviceUser:responseCached.data[0]?.tips?responseCached.data[0]?.tips:[""]
+  }
+  userDetails.aiResponse = answer;
+}catch(err){
+   const prompt = `${SYSTEM_PROMPT}.
 user details are given blow:-
 userDetails:${JSON.stringify({
   rating:userDetails.rating,
@@ -157,29 +180,26 @@ const responseSchema = z.object({
 const jsonFormatOfSchema = z.toJSONSchema(responseSchema,{
   target:"draft-07"
 })
-let responseCached;
-try{
-   responseCached = await queryCache(userDetails.username)
-   if((responseCached.state===false) || (responseCached.data.length<=0)){
-    throw new Error("db query failure")
-   }
-   const answer = {
-     analysisOfUser:responseCached.data[0]?.analysis?responseCached.data[0]?.analysis:[""],
-     mistakesUserMade:responseCached.data[0]?.mistakes?responseCached.data[0]?.mistakes:[""],
-     adviceUser:responseCached.data[0]?.tips?responseCached.data[0]?.tips:[""]
-  }
-  userDetails.aiResponse = answer;
-}catch(err){
-   console.log(err);
-  
   // means we need to run now the LLM call 
- const aiQuery = await aiResponse(prompt,jsonFormatOfSchema);
-if (!aiQuery?.text) {
-  throw new Error("Model did not return any text");
+  let aiQuery;
+try{
+   aiQuery = await aiResponse(prompt,jsonFormatOfSchema);
+}catch(err){
+  status = false;
+  console.log("AI Request failed , could not generate AI response .");
+}
+let answer;
+if(status===false || !aiQuery?.text){
+  answer = {
+     analysisOfUser:[],
+     mistakesUserMade:[],
+     adviceUser:[]
+  }
 }
 else{
 const texti = aiQuery.text?aiQuery.text:"";
-const answer = JSON.parse(texti);
+  answer = JSON.parse(texti);
+}
 // at this time I am thinking to cache problems also along side with the ai response because user will definetely visit the problem set page we can show him cached set  
 let problemSet;
 let questionsArr1;
@@ -191,7 +211,11 @@ try{
     questionsArr1 = problemSet.problemSet1;
     questionsArr2 = problemSet.problemSet2;
     questionsArr3 = problemSet.problemSet3;
-   const query = await cacheModel.create({
+   const query = await cacheModel.updateOne(
+    {
+        userId:userDetails.username
+    },
+    {
    userId:userDetails.username,
    analysis:answer.analysisOfUser,
    mistakes:answer.mistakesUserMade,
@@ -202,6 +226,8 @@ try{
     problemSet3:[...questionsArr3]
    },
    expiresAt:new Date(Date.now()+15*24*60*60*1000)
+},{
+  upsert:true
 })
 
 }catch(err){
@@ -209,12 +235,14 @@ try{
 }
 userDetails.aiResponse = answer;
 
-}
+
+
 }
  return res.status(200).json({
     message:"user entered",
     userDetails:userDetails,
-    verdict:true  
+    verdict:true,
+    status:status
   })
 }
 export const getTagCount=async(cfUsername:string):Promise<Map<string, number>>=>{

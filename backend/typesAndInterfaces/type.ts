@@ -25,7 +25,15 @@ export interface db{
 
 }
 
-export interface ratingProblemNumber{
+export interface AIResponse {
+    analysis: string[];
+    mistakes: string[];
+    tips: string[];
+}
 
+export interface CacheResponse {
+    state: boolean;
+    message: string;
+    data: AIResponse[];
 }
 

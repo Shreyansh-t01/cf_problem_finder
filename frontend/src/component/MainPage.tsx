@@ -189,7 +189,10 @@ return (
                             <h4>{idx+1}.</h4>
                            <h4>{e}</h4>
                          </div>
-                          )):<></>}
+                          )):
+                          <div className=' font-sans text-2xl text-black'>Currently This Content is not available</div>
+                          
+                          }
                      </div>
                    </div>
                 </div>
@@ -203,7 +206,9 @@ return (
                                 <h4>{idx+1}.</h4>
                            <h4>{e}</h4>
                          </div>
-                          )):<></>}
+                          )): 
+                          <div className=' font-sans text-2xl text-black'>Currently This Content is not available</div>
+                          }
                           </div>
                     </div>
                 </div>
@@ -217,7 +222,9 @@ return (
                                 <h4>{idx+1}.</h4>
                            <h4>{e}</h4>
                          </div>
-                          )):<></>}
+                          )):
+                          <div className=' font-sans text-2xl text-black'>Currently This Content is not available</div>
+                          }
                       </div>
                     </div>
                 </div>

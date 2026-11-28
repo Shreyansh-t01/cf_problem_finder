@@ -137,6 +137,7 @@ export const problemSetHandler = async (req:Request ,res:Response)=>{
   // user submissions 
   let response ;
   // db call first 
+  const start = performance.now();
   try{
    
      const result = await cacheModel.findOne({userId:userId});
@@ -158,6 +159,8 @@ export const problemSetHandler = async (req:Request ,res:Response)=>{
         })
     }
   }
+  const durationMs = (performance.now()-start).toFixed(2)
+  console.log("Duration of the look is ",durationMs)
 
   res.status(200).send(response);
   
@@ -168,13 +171,12 @@ export const problemSetHandler = async (req:Request ,res:Response)=>{
   if(typeof userId !== 'string' || typeof contestId !== 'number' || typeof index !== 'string' || typeof doneStatus !== 'boolean'){
     return res.status(400).send({message:"Invalid problem status update"});
   }
-
   try{
     const result = await cacheModel.findOne({userId});
     if(!result){
       return res.status(404).send({message:"Problem set not found"});
     }
-
+    
     let problemFound = false;
     const problemSets = result.problemSets;
     for(const set of [problemSets?.problemSet1, problemSets?.problemSet2, problemSets?.problemSet3]){
@@ -207,7 +209,7 @@ export const workHandler = async (userId:string)=>{
    let stat;
   try{
     stat = await axios.get(`https://codeforces.com/api/user.status?handle=${userId}`)
-    console.log("user stats received")
+    
   }catch(err){
     throw new Error("CF api failure")
   }
@@ -243,8 +245,7 @@ export const workHandler = async (userId:string)=>{
   }
   
   // getting user rating 
-  let Ru = userInfo?.data.result[0].rating
-  console.log("Rating of the user",Ru);
+  let Ru = userInfo?.data.result[0].rating;
 
   // now calculating expectation values using gaussian central theorem
   // e = exp(1/2*(Ru - Rt)/sigma)  for each tag we will have to calculate this thing  
@@ -260,7 +261,6 @@ export const workHandler = async (userId:string)=>{
      const val = (delta/sigma);
      
      const expectation = Math.exp(-(1/2)*(val*val));
-     console.log("expectation",expectation)
       // expectation score 
        
      const tag = obj.tag;  //problem tag 
@@ -294,7 +294,6 @@ export const workHandler = async (userId:string)=>{
      }
     
     const globalImportance = globalScore(Ru,tag)
-    console.log(`global importance of ${tag}`,globalImportance)
     // get it from the global tag mapping point table  
     // calculating wt score for each tag and storing in proficiency map 
      const tagValue = (expectation*(globalImportance))/(0.1 + proficiencyScore); // don't you think zero practiced tag are examined here only 
@@ -315,7 +314,6 @@ export const workHandler = async (userId:string)=>{
   valueMap.sort((a,b)=> b.tagValue-a.tagValue)
    // this allocation array now holds top 4 tags and their slots out of 18
   const topTags = valueMap.slice(0,4);
-  console.log("top tags",topTags)
   const totalSlots = 18;  // this is slot one for higher rating problems to strengthen user rating 
    // adding up the tags value 
    let totalWeight = 0;
@@ -334,7 +332,6 @@ export const workHandler = async (userId:string)=>{
      allocated+=slots;
      return {tag:e.tag,slots:slots}
   })  
-  console.log("weak allocation ",weakAllocations)
 
 
    const problemSet1 = weakAllocations.map((e)=>{
@@ -349,7 +346,6 @@ export const workHandler = async (userId:string)=>{
 
   // allocating secondslot 
   const midTags = valueMap.slice(4,7);
-  console.log("mid tags ",midTags)
   const slotsTotal = 9;
   const totalWeight2 = midTags.reduce((sum,item)=> sum+item.tagValue,0);
   let allocatedSlots = 0;
@@ -366,7 +362,6 @@ export const workHandler = async (userId:string)=>{
 
     return {tag:e.tag,slots: slots}
   })
-  console.log("midAllocations ",midAllocations)
   const problemSet2 = midAllocations.map((e)=>{
      const targetTag = e.tag;
     const minRating  = midRange[0];

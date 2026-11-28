@@ -1,10 +1,21 @@
 import mongoose from "mongoose"
 import { cacheModel } from "../Services/mongoDB.js"
-
-export const queryCache = async (userID:string)=>{
-    const query = await cacheModel.find({
+import { type CacheResponse } from "../typesAndInterfaces/type.js";
+export const queryCache = async (userID:string):Promise<CacheResponse>=>{
+    let query;
+   try{
+      query = await cacheModel.find({
         userId:userID
     });
+   }
+   catch(err){
+      return{
+        state:false,
+        message:"DB query failed",
+        data:[]
+
+      }
+   }
     
 
     if(query.length===0){
