@@ -142,7 +142,7 @@ export const problemSetHandler = async (req:Request ,res:Response)=>{
    
      const result = await cacheModel.findOne({userId:userId});
      if(!result){ throw new Error("DB query failed");}
-
+     
      response ={
       message:"problem set generated",
       problemSet1:result.problemSets?.problemSet1?result.problemSets?.problemSet1:[],

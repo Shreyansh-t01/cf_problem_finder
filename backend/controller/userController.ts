@@ -134,8 +134,10 @@ userDetails.arrayRating = arrayRating;
 userDetails.arrayTagged = arrayTagged;
 
 let responseCached:CacheResponse;
-let status = true;
+let status= true;
+let problemStatus = false;
 try{
+  // currently this is not checking wether the ai output is blank or not 
    responseCached = await queryCache(userDetails.username);
    if(!responseCached){
     throw new Error ("Cache failed");
@@ -143,7 +145,14 @@ try{
    if((responseCached.state===false) || !(Array.isArray(responseCached.data)) || (responseCached.data.length<=0)){
     throw new Error("db query failure");
    }
-   
+    if(responseCached.data[0]?.analysis.length===0){
+      // we need to calculate the AI response only again here 
+      problemStatus = true;
+      console.log("ai response not found but found problem statements")
+    throw new Error("Re calculate the AI response");
+     
+ 
+    }
    const answer = {
      analysisOfUser:responseCached.data[0]?.analysis?responseCached.data[0]?.analysis:[""],
      mistakesUserMade:responseCached.data[0]?.mistakes?responseCached.data[0]?.mistakes:[""],
@@ -201,7 +210,8 @@ const texti = aiQuery.text?aiQuery.text:"";
   answer = JSON.parse(texti);
 }
 // at this time I am thinking to cache problems also along side with the ai response because user will definetely visit the problem set page we can show him cached set  
-let problemSet;
+if(!problemStatus){
+  let problemSet;
 let questionsArr1;
 let questionsArr2;
 let questionsArr3;
@@ -233,6 +243,25 @@ try{
 }catch(err){
   console.log(err,"could not cache problem statements ");
 }
+}
+else{
+  try{
+const query = await cacheModel.updateOne(
+    {
+        userId:userDetails.username
+    },
+    {
+   userId:userDetails.username,
+   analysis:answer.analysisOfUser,
+   mistakes:answer.mistakesUserMade,
+   tips:answer.adviceUser,
+})
+  }catch(err){
+console.log("AI response update query failed");
+  }
+}
+
+
 userDetails.aiResponse = answer;
 
 

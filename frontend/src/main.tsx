@@ -5,6 +5,7 @@ import App from './App.tsx'
 import { BrowserRouter } from 'react-router-dom'
 import { LoadingProvider } from './LoadingContext.tsx'
 import { UsernameProvider } from './UserContext.tsx'
+import { ResponseProvider } from './aiResponseContext.tsx'
 
 
 createRoot(document.getElementById('root')!).render(
@@ -12,7 +13,11 @@ createRoot(document.getElementById('root')!).render(
     <BrowserRouter>
     <LoadingProvider>
       <UsernameProvider>
-           <App />
+        <ResponseProvider>
+<App />
+
+        </ResponseProvider>
+           
       </UsernameProvider>
        
     </LoadingProvider>

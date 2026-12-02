@@ -11,7 +11,9 @@ export const getUserData = async (cfUsername:string)=>{
         alert(`Error occured try again later`);
         throw new Error("API call failure try again later")
     }
-
+    if(!response.data.userDetails.status){
+      
+    }
     return response?.data.userDetails;
 } 
 

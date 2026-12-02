@@ -7,6 +7,7 @@ import { useLoading } from '../LoadingContext';
 import { TagChart } from './TagChart';
 
 import {useNavigate} from 'react-router-dom'
+import { useAiState } from '../aiResponseContext';
 interface userDetailsTypes {
     username:string,
     maxRating:number,
@@ -28,7 +29,8 @@ interface userDetailsTypes {
 }
 const MainPage = () => {
     const navigate = useNavigate();
-  const {cfUsername} = useUsername()
+  const {cfUsername} = useUsername();
+  const {aiState,setAiState} = useAiState();
   const [userDetails, setUserDetails] = useState<userDetailsTypes>({
     username:"shreyansh",
     maxRating:1900,
@@ -55,9 +57,12 @@ const MainPage = () => {
      let apiResponse;
      try{
       apiResponse = await getUserData(cfUsername);
+      if(apiResponse?.aiResponse?.analysisOfUser?.length>0){
+        setAiState(true);
+      }
      }catch(err){
         console.log(err);
-        throw new Error("api call failed try again later")
+        navigate('/');
         return;
      }
      const mainobj = {
@@ -179,8 +184,9 @@ return (
             </div>
          
             <div className="aiResponse flex flex-col gap-5">
-                <div className="analysis ">
-                   
+               {
+                aiState? <> <div className="analysis ">
+                  
                    <div className="pointsContainer bg-white rounded-xl lg:px-5 lg:py-3 px-3 py-1 flex flex-col lg:gap-5 gap-2 ">
                     <h3 className='font-bold text-xl text-black border-b border-b-black'>Analysis:-</h3>
                      <div className="pointsContainer">
@@ -228,6 +234,8 @@ return (
                       </div>
                     </div>
                 </div>
+                </>: <h2 className='text-black pt-10 lg:text-md self-center text-sm'>could not generate AI response Right now , You can Try refreshing the page or can try later.. Thank you</h2>
+               }
             </div>
         </div>
      
