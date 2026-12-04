@@ -26,7 +26,7 @@ const Enter = () => {
 
         </div>
         <div className="inputcard flex flex-col"> 
-         <input type="text" className=' bg-white p-1.5 border border-gray-700 rounded-sm' onChange={(e)=> setCfUsername(e.target.value)} value={cfUsername}/>
+         <input type="text" className=' bg-white p-1.5 border border-gray-700 rounded-sm placeholder:text-slate-300' onChange={(e)=> setCfUsername(e.target.value)} value={cfUsername} placeholder='username' />
         <button className='enterButton  border border-black py-2 px-2 rounded-xl mt-4  text-white bg-black' onClick={submitHandler}>Enter</button>
         </div>
         </div>
